@@ -1,0 +1,47 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: studentflow-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: studentflow
+      POSTGRES_USER: studentflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+    ports:
+      - "127.0.0.1:5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studentflow -d studentflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    container_name: studentflow-backend
+    restart: unless-stopped
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/studentflow
+      DB_USERNAME: studentflow
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Europe/Kyiv
+
+volumes:
+  postgres_data:
